@@ -29,7 +29,7 @@ YouTubeのURLを入力するか、チャンネル名・動画タイトルで検�
 
 ### 前提条件
 
-- Node.js 18.18以上
+- [mise](https://mise.jdx.dev/)（`.tool-versions`からNode.js 24.22.1を選択）
 - npm, yarn, pnpm, または bun
 - YouTube Data API v3 キー（検索機能を使用する場合）
 
@@ -49,6 +49,9 @@ YouTubeのURLを入力するか、チャンネル名・動画タイトルで検�
 # リポジトリをクローン
 git clone https://github.com/shunsukenoguchi/youtube-viewer.git
 cd youtube-viewer
+
+# プロジェクト指定のNode.jsをインストール
+mise install
 
 # 依存関係をインストール
 npm install
