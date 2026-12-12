@@ -1,130 +1,36 @@
-"use client";
-
-import { useEffect, useId, useRef } from "react";
-
 interface VideoPlayerProps {
   videoId: string;
 }
 
-declare global {
-  interface Window {
-    YT?: YouTubeIframeApi;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
-
-interface YouTubePlayer {
-  destroy: () => void;
-}
-
-interface YouTubePlayerOptions {
-  videoId: string;
-  playerVars?: Record<string, number | string>;
-}
-
-interface YouTubeIframeApi {
-  Player: new (
-    elementId: string,
-    options: YouTubePlayerOptions,
-  ) => YouTubePlayer;
-}
-
-let youtubeApiPromise: Promise<YouTubeIframeApi> | null = null;
-
-function loadYouTubeIframeApi() {
-  if (typeof window === "undefined") {
-    return Promise.reject(
-      new Error("YouTube API can only load in the browser"),
-    );
-  }
-
-  if (window.YT?.Player) {
-    return Promise.resolve(window.YT);
-  }
-
-  if (youtubeApiPromise) {
-    return youtubeApiPromise;
-  }
-
-  youtubeApiPromise = new Promise<YouTubeIframeApi>((resolve, reject) => {
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[src="https://www.youtube.com/iframe_api"]',
-    );
-
-    const previousReady = window.onYouTubeIframeAPIReady;
-
-    window.onYouTubeIframeAPIReady = () => {
-      previousReady?.();
-      if (window.YT?.Player) {
-        resolve(window.YT);
-      } else {
-        reject(new Error("YouTube API loaded without Player"));
-      }
-    };
-
-    if (existingScript) {
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    script.onerror = () => reject(new Error("Failed to load YouTube API"));
-    document.body.appendChild(script);
-  });
-
-  return youtubeApiPromise;
-}
-
+// YouTube IFrame APIスクリプトは使わず、埋め込みiframeを直接描画する。
+// APIスクリプトの読み込みに一度失敗すると、ページを再読み込みするまで
+// どの動画も再生できなくなる問題があったため。
 export function VideoPlayer({ videoId }: VideoPlayerProps) {
-  const containerId = useId().replace(/:/g, "");
-  const playerRef = useRef<YouTubePlayer | null>(null);
-  const isMountedRef = useRef(true);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    loadYouTubeIframeApi()
-      .then((YT) => {
-        if (cancelled || !isMountedRef.current) {
-          return;
-        }
-
-        playerRef.current?.destroy();
-        playerRef.current = new YT.Player(containerId, {
-          videoId,
-          playerVars: {
-            enablejsapi: 1,
-            origin: window.location.origin,
-            rel: 0,
-          },
-        });
-      })
-      .catch((error) => {
-        console.error("Failed to initialize YouTube player:", error);
-      });
-
-    return () => {
-      cancelled = true;
-      playerRef.current?.destroy();
-      playerRef.current = null;
-    };
-  }, [containerId, videoId]);
+  const params = new URLSearchParams({ rel: "0", autoplay: "1" });
 
   return (
-    <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
-      <div
-        id={containerId}
-        className="absolute top-0 left-0 h-full w-full overflow-hidden rounded-lg shadow-2xl"
-      />
+    <div>
+      <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
+        <iframe
+          key={videoId}
+          src={`https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params}`}
+          title="YouTube video player"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
+          className="absolute top-0 left-0 h-full w-full overflow-hidden rounded-lg shadow-2xl"
+        />
+      </div>
+      <div className="mt-2 flex justify-end">
+        <a
+          href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm text-gray-400 underline hover:text-gray-200"
+        >
+          再生できない場合はYouTubeで開く ↗
+        </a>
+      </div>
     </div>
   );
 }
