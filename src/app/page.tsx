@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { extractYouTubeVideoId, looksLikeUrl } from "@/lib/youtube";
 
@@ -11,6 +11,22 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [videoId, setVideoId] = useState("");
   const [error, setError] = useState("");
+
+  // URLの ?v= から動画を復元する（再読み込み・ブックマーク・共有用）
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("v");
+    const id = v ? extractYouTubeVideoId(`https://youtu.be/${v}`) : null;
+    if (id) {
+      setVideoId(id);
+      setInput(`https://youtu.be/${id}`);
+    }
+  }, []);
+
+  const playVideo = (id: string) => {
+    setError("");
+    setVideoId(id);
+    history.replaceState(null, "", `?v=${id}`);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,8 +39,7 @@ export default function Home() {
 
     const id = extractYouTubeVideoId(value);
     if (id) {
-      setError("");
-      setVideoId(id);
+      playVideo(id);
       return;
     }
 
@@ -40,6 +55,19 @@ export default function Home() {
     setInput("");
     setVideoId("");
     setError("");
+    history.replaceState(null, "", window.location.pathname);
+  };
+
+  // YouTubeのURLを貼り付けたら、ボタンを押さなくても再生する
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData("text").trim();
+    const id = extractYouTubeVideoId(text);
+    if (id) {
+      // 既存の入力と混ざらないよう、貼り付けた内容で置き換える
+      e.preventDefault();
+      setInput(text);
+      playVideo(id);
+    }
   };
 
   return (
@@ -63,6 +91,7 @@ export default function Home() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onPaste={handlePaste}
               placeholder="YouTube URLまたは検索キーワードを入力"
               aria-label="YouTube URLまたは検索キーワード"
               className="flex-1 px-4 py-3 rounded-lg bg-gray-700 border border-gray-600 focus:outline-none focus:border-blue-500 text-white placeholder-gray-400"

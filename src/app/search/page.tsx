@@ -103,12 +103,19 @@ export default function SearchPage() {
           return;
         }
 
-        const pageTokenParam = pageToken ? `&pageToken=${pageToken}` : "";
+        const params = new URLSearchParams({
+          part: "snippet",
+          q: query,
+          type: "video",
+          videoEmbeddable: "true",
+          maxResults: "20",
+          order: "date",
+          key: apiKey,
+        });
+        if (pageToken) params.set("pageToken", pageToken);
 
         const response = await fetch(
-          `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(
-            query,
-          )}&type=video&maxResults=20&order=date${pageTokenParam}&key=${apiKey}`,
+          `https://www.googleapis.com/youtube/v3/search?${params}`,
         );
 
         if (!response.ok) {
@@ -207,10 +214,16 @@ export default function SearchPage() {
         return;
       }
 
+      const params = new URLSearchParams({
+        part: "snippet",
+        q: query,
+        type: "channel",
+        maxResults: "10",
+        key: apiKey,
+      });
+
       const response = await fetch(
-        `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(
-          query,
-        )}&type=channel&maxResults=10&key=${apiKey}`,
+        `https://www.googleapis.com/youtube/v3/search?${params}`,
       );
 
       if (!response.ok) {
@@ -242,10 +255,19 @@ export default function SearchPage() {
     try {
       const apiKey = process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
 
-      const pageTokenParam = pageToken ? `&pageToken=${pageToken}` : "";
+      const params = new URLSearchParams({
+        part: "snippet",
+        channelId,
+        type: "video",
+        videoEmbeddable: "true",
+        order: "date",
+        maxResults: "20",
+        key: apiKey ?? "",
+      });
+      if (pageToken) params.set("pageToken", pageToken);
 
       const response = await fetch(
-        `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${channelId}&type=video&order=date&maxResults=20${pageTokenParam}&key=${apiKey}`,
+        `https://www.googleapis.com/youtube/v3/search?${params}`,
       );
 
       if (!response.ok) {
