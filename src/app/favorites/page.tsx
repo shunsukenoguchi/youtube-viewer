@@ -12,6 +12,7 @@ import {
   type FavoriteVideo,
   useFavoriteVideos,
 } from "@/hooks/useFavoriteVideos";
+import { searchChannelVideos } from "@/lib/youtubeSearch";
 
 interface VideoItem {
   id: {
@@ -105,30 +106,7 @@ export default function FavoritesPage() {
     setError("");
 
     try {
-      const apiKey = process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
-
-      if (!apiKey) {
-        setError(
-          "YouTube API Keyが設定されていません。.env.localファイルにNEXT_PUBLIC_YOUTUBE_API_KEYを設定してください。",
-        );
-        setLoading(false);
-        return;
-      }
-
-      const pageTokenParam = pageToken ? `&pageToken=${pageToken}` : "";
-
-      const response = await fetch(
-        `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${channelId}&type=video&order=date&maxResults=20${pageTokenParam}&key=${apiKey}`,
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        const errorMessage =
-          errorData?.error?.message || `HTTP ${response.status}`;
-        throw new Error(`動画の取得に失敗しました: ${errorMessage}`);
-      }
-
-      const data = await response.json();
+      const data = await searchChannelVideos<VideoItem>(channelId, pageToken);
       setVideos(data.items || []);
       setNextPageToken(data.nextPageToken || null);
       setPrevPageToken(data.prevPageToken || null);
