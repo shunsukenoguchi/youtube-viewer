@@ -568,9 +568,10 @@ export default function FavoritesPage() {
                             </p>
                           </div>
                           <p className="text-xs text-gray-500">
-                            {new Date(video.publishedAt).toLocaleDateString(
-                              "ja-JP",
-                            )}
+                            {video.publishedAt &&
+                              new Date(video.publishedAt).toLocaleDateString(
+                                "ja-JP",
+                              )}
                           </p>
                         </div>
                       </button>

@@ -66,3 +66,27 @@ export function looksLikeUrl(input: string): boolean {
     /^(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(value)
   );
 }
+
+export interface VideoInfo {
+  title: string;
+  channelTitle: string;
+}
+
+// APIキーもクォータも不要なoEmbedで動画情報を取得する。
+// 削除済み・非公開などで取得できない動画はnullを返す。
+export async function fetchVideoInfo(
+  videoId: string,
+  signal?: AbortSignal,
+): Promise<VideoInfo | null> {
+  const params = new URLSearchParams({
+    url: `https://www.youtube.com/watch?v=${videoId}`,
+    format: "json",
+  });
+  const response = await fetch(`https://www.youtube.com/oembed?${params}`, {
+    signal,
+  });
+  if (!response.ok) return null;
+
+  const data = await response.json();
+  return { title: data.title, channelTitle: data.author_name };
+}

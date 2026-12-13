@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { VideoPlayer } from "@/components/VideoPlayer";
+import { useWatchHistory } from "@/hooks/useWatchHistory";
 import { extractYouTubeVideoId, looksLikeUrl } from "@/lib/youtube";
 
 export default function Home() {
@@ -11,21 +13,28 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [videoId, setVideoId] = useState("");
   const [error, setError] = useState("");
+  const { items: watchHistory, removeItem, clearHistory } = useWatchHistory();
 
-  // URLの ?v= から動画を復元する（再読み込み・ブックマーク・共有用）
+  // URLの ?v= に表示を合わせる（再読み込み・ブックマーク・共有・戻る/進む用）
   useEffect(() => {
-    const v = new URLSearchParams(window.location.search).get("v");
-    const id = v ? extractYouTubeVideoId(`https://youtu.be/${v}`) : null;
-    if (id) {
-      setVideoId(id);
-      setInput(`https://youtu.be/${id}`);
-    }
+    const syncFromUrl = () => {
+      const v = new URLSearchParams(window.location.search).get("v");
+      const id = v ? extractYouTubeVideoId(`https://youtu.be/${v}`) : null;
+      setVideoId(id ?? "");
+      setInput(id ? `https://youtu.be/${id}` : "");
+      setError("");
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
   const playVideo = (id: string) => {
     setError("");
     setVideoId(id);
-    history.replaceState(null, "", `?v=${id}`);
+    if (id !== videoId) {
+      history.pushState(null, "", `?v=${id}`);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -122,7 +131,68 @@ export default function Home() {
 
         {videoId && <VideoPlayer videoId={videoId} />}
 
-        {!videoId && (
+        {!videoId && watchHistory.length > 0 && (
+          <section>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-2xl font-bold">最近見た動画</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("視聴履歴をすべて削除しますか？")) {
+                    clearHistory();
+                  }
+                }}
+                className="text-sm text-gray-400 underline hover:text-gray-200"
+              >
+                履歴をすべて削除
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+              {watchHistory.map((video) => (
+                <div
+                  key={video.videoId}
+                  className="relative h-full bg-gray-800 rounded-2xl overflow-hidden transition-all shadow-lg hover:bg-gray-700 focus-within:ring-2 focus-within:ring-blue-500"
+                >
+                  <button
+                    type="button"
+                    onClick={() => removeItem(video.videoId)}
+                    aria-label={`「${video.title}」を履歴から削除`}
+                    title="履歴から削除"
+                    className="absolute top-2 right-2 z-10 h-9 w-9 bg-gray-900/80 hover:bg-red-600 rounded-full transition-colors"
+                  >
+                    ×
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInput(`https://youtu.be/${video.videoId}`);
+                      playVideo(video.videoId);
+                    }}
+                    className="flex h-full w-full cursor-pointer flex-col text-left"
+                  >
+                    <Image
+                      src={`https://i.ytimg.com/vi/${video.videoId}/mqdefault.jpg`}
+                      alt=""
+                      width={320}
+                      height={180}
+                      className="w-full aspect-video object-cover"
+                    />
+                    <div className="p-3 sm:p-4">
+                      <h3 className="mb-2 line-clamp-2 text-sm font-semibold sm:text-base">
+                        {video.title}
+                      </h3>
+                      <p className="text-xs text-gray-400 sm:text-sm">
+                        {video.channelTitle}
+                      </p>
+                    </div>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!videoId && watchHistory.length === 0 && (
           <div className="text-center text-gray-400 mt-16">
             <p className="text-lg mb-2">
               YouTube URLを貼り付けるか、見たい動画を検索
