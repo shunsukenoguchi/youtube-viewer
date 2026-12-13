@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import { useFavoriteVideos } from "@/hooks/useFavoriteVideos";
 import { addToWatchHistory } from "@/hooks/useWatchHistory";
 import { fetchVideoInfo, type VideoInfo } from "@/lib/youtube";
@@ -13,7 +14,6 @@ interface VideoPlayerProps {
 // APIスクリプトの読み込みに一度失敗すると、ページを再読み込みするまで
 // どの動画も再生できなくなる問題があったため。
 export function VideoPlayer({ videoId }: VideoPlayerProps) {
-  const params = new URLSearchParams({ rel: "0", autoplay: "1" });
   const [info, setInfo] = useState<VideoInfo | null>(null);
   const { isFavorite, addFavorite, removeFavorite } = useFavoriteVideos();
   const favorite = isFavorite(videoId);
@@ -51,17 +51,11 @@ export function VideoPlayer({ videoId }: VideoPlayerProps) {
 
   return (
     <div>
-      <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
-        <iframe
-          key={videoId}
-          src={`https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params}`}
-          title={info?.title ?? "YouTube video player"}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          referrerPolicy="strict-origin-when-cross-origin"
-          allowFullScreen
-          className="absolute top-0 left-0 h-full w-full overflow-hidden rounded-lg shadow-2xl"
-        />
-      </div>
+      <YouTubeEmbed
+        key={videoId}
+        videoId={videoId}
+        title={info?.title ?? "YouTube video player"}
+      />
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           {info && (

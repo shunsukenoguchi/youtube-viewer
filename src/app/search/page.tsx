@@ -7,6 +7,7 @@ import { VideoPlayer } from "@/components/VideoPlayer";
 import { useFavoriteChannels } from "@/hooks/useFavoriteChannels";
 import { useFavoriteVideos } from "@/hooks/useFavoriteVideos";
 import { extractYouTubeVideoId, looksLikeUrl } from "@/lib/youtube";
+import { searchChannelVideos, searchYouTube } from "@/lib/youtubeSearch";
 
 type SearchMode = "channel" | "video";
 
@@ -40,6 +41,10 @@ interface VideoItem {
     channelTitle: string;
     publishedAt: string;
   };
+}
+
+function searchUrl(mode: SearchMode, query: string) {
+  return `/search?${new URLSearchParams({ q: query, mode })}`;
 }
 
 export default function SearchPage() {
@@ -93,39 +98,17 @@ export default function SearchPage() {
       setError("");
 
       try {
-        const apiKey = process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
-
-        if (!apiKey) {
-          setError(
-            "YouTube API Keyが設定されていません。.env.localファイルにNEXT_PUBLIC_YOUTUBE_API_KEYを設定してください。",
-          );
-          setLoading(false);
-          return;
-        }
-
-        const params = new URLSearchParams({
-          part: "snippet",
-          q: query,
-          type: "video",
-          videoEmbeddable: "true",
-          maxResults: "20",
-          order: "date",
-          key: apiKey,
-        });
-        if (pageToken) params.set("pageToken", pageToken);
-
-        const response = await fetch(
-          `https://www.googleapis.com/youtube/v3/search?${params}`,
+        const data = await searchYouTube<VideoItem>(
+          {
+            q: query,
+            type: "video",
+            videoEmbeddable: "true",
+            maxResults: "20",
+            order: "date",
+            ...(pageToken ? { pageToken } : {}),
+          },
+          "検索に失敗しました",
         );
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => null);
-          const errorMessage =
-            errorData?.error?.message || `HTTP ${response.status}`;
-          throw new Error(`検索に失敗しました: ${errorMessage}`);
-        }
-
-        const data = await response.json();
         setVideos(data.items || []);
         setNextPageToken(data.nextPageToken || null);
         setPrevPageToken(data.prevPageToken || null);
@@ -142,6 +125,27 @@ export default function SearchPage() {
     [],
   );
 
+  const searchChannels = useCallback(async (query: string) => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const data = await searchYouTube<ChannelItem>(
+        { q: query, type: "channel", maxResults: "10" },
+        "検索に失敗しました",
+      );
+      setChannels(data.items || []);
+      if (data.items?.length === 0) {
+        setError("チャンネルが見つかりませんでした");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "エラーが発生しました");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // URLの検索条件から結果を復元する（再読み込み・ブックマーク・共有用）
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const query = params.get("q")?.trim();
@@ -150,11 +154,17 @@ export default function SearchPage() {
       return;
     }
 
-    setSearchMode("video");
     setSearchQuery(query);
+    if (params.get("mode") === "channel") {
+      setSearchMode("channel");
+      void searchChannels(query);
+      return;
+    }
+
+    setSearchMode("video");
     history.replaceState({ view: "videoSearch" }, "");
     void searchVideos(query);
-  }, [searchVideos]);
+  }, [searchVideos, searchChannels]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,57 +202,17 @@ export default function SearchPage() {
     setPrevPageToken(null);
 
     if (searchMode === "video") {
-      history.replaceState({ view: "videoSearch" }, "");
+      history.replaceState(
+        { view: "videoSearch" },
+        "",
+        searchUrl("video", query),
+      );
       await searchVideos(query);
       return;
     }
 
-    history.replaceState({ view: "search" }, "");
-
-    // チャンネル検索
-    setLoading(true);
-    setError("");
-
-    try {
-      const apiKey = process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
-
-      if (!apiKey) {
-        setError(
-          "YouTube API Keyが設定されていません。.env.localファイルにNEXT_PUBLIC_YOUTUBE_API_KEYを設定してください。",
-        );
-        setLoading(false);
-        return;
-      }
-
-      const params = new URLSearchParams({
-        part: "snippet",
-        q: query,
-        type: "channel",
-        maxResults: "10",
-        key: apiKey,
-      });
-
-      const response = await fetch(
-        `https://www.googleapis.com/youtube/v3/search?${params}`,
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        const errorMessage =
-          errorData?.error?.message || `HTTP ${response.status}`;
-        throw new Error(`検索に失敗しました: ${errorMessage}`);
-      }
-
-      const data = await response.json();
-      setChannels(data.items || []);
-      if (data.items?.length === 0) {
-        setError("チャンネルが見つかりませんでした");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "エラーが発生しました");
-    } finally {
-      setLoading(false);
-    }
+    history.replaceState({ view: "search" }, "", searchUrl("channel", query));
+    await searchChannels(query);
   };
 
   const fetchChannelVideos = async (
@@ -253,31 +223,7 @@ export default function SearchPage() {
     setError("");
 
     try {
-      const apiKey = process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
-
-      const params = new URLSearchParams({
-        part: "snippet",
-        channelId,
-        type: "video",
-        videoEmbeddable: "true",
-        order: "date",
-        maxResults: "20",
-        key: apiKey ?? "",
-      });
-      if (pageToken) params.set("pageToken", pageToken);
-
-      const response = await fetch(
-        `https://www.googleapis.com/youtube/v3/search?${params}`,
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        const errorMessage =
-          errorData?.error?.message || `HTTP ${response.status}`;
-        throw new Error(`動画の取得に失敗しました: ${errorMessage}`);
-      }
-
-      const data = await response.json();
+      const data = await searchChannelVideos<VideoItem>(channelId, pageToken);
       setVideos(data.items || []);
       setNextPageToken(data.nextPageToken || null);
       setPrevPageToken(data.prevPageToken || null);
@@ -321,7 +267,7 @@ export default function SearchPage() {
   };
 
   const handleClear = () => {
-    history.replaceState({ view: "search" }, "");
+    history.replaceState({ view: "search" }, "", "/search");
     setSelectedVideo(null);
     setVideos([]);
     setChannels([]);
@@ -344,8 +290,8 @@ export default function SearchPage() {
   };
 
   const handleModeChange = (mode: SearchMode) => {
+    history.replaceState({ view: "search" }, "", "/search");
     setSearchMode(mode);
-    setSearchQuery("");
     setChannels([]);
     setVideos([]);
     setSelectedChannelId(null);

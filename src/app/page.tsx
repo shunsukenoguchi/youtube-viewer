@@ -177,6 +177,16 @@ export default function Home() {
                       height={180}
                       className="w-full aspect-video object-cover"
                     />
+                    <div className="h-1 w-full bg-gray-700" aria-hidden="true">
+                      {video.position && video.duration ? (
+                        <div
+                          className="h-full bg-red-600"
+                          style={{
+                            width: `${Math.min(100, (video.position / video.duration) * 100)}%`,
+                          }}
+                        />
+                      ) : null}
+                    </div>
                     <div className="p-3 sm:p-4">
                       <h3 className="mb-2 line-clamp-2 text-sm font-semibold sm:text-base">
                         {video.title}
