@@ -1,12 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  readStoredList,
+  subscribeStoredList,
+  writeStoredList,
+} from "@/lib/storedList";
 
 export interface FavoriteVideo {
   videoId: string;
   title: string;
   thumbnailUrl: string;
   channelTitle: string;
+  /** URLから直接登録した動画では空文字 */
   publishedAt: string;
 }
 
@@ -17,42 +23,28 @@ export function useFavoriteVideos() {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        setFavorites(JSON.parse(stored));
-      }
-    } catch (error) {
-      console.error("Failed to load video favorites from localStorage:", error);
-    }
+    const load = () => setFavorites(readStoredList<FavoriteVideo>(STORAGE_KEY));
+    load();
     setIsLoaded(true);
+    return subscribeStoredList(STORAGE_KEY, load);
   }, []);
 
-  const saveFavorites = useCallback((newFavorites: FavoriteVideo[]) => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(newFavorites));
-      setFavorites(newFavorites);
-    } catch (error) {
-      console.error("Failed to save video favorites to localStorage:", error);
+  // 他のコンポーネントや別タブの変更を上書きしないよう、最新の保存内容を元に更新する
+  const addFavorite = useCallback((video: FavoriteVideo) => {
+    const current = readStoredList<FavoriteVideo>(STORAGE_KEY);
+    if (!current.some((f) => f.videoId === video.videoId)) {
+      writeStoredList(STORAGE_KEY, [...current, video]);
     }
   }, []);
 
-  const addFavorite = useCallback(
-    (video: FavoriteVideo) => {
-      const exists = favorites.some((f) => f.videoId === video.videoId);
-      if (!exists) {
-        saveFavorites([...favorites, video]);
-      }
-    },
-    [favorites, saveFavorites],
-  );
-
-  const removeFavorite = useCallback(
-    (videoId: string) => {
-      saveFavorites(favorites.filter((f) => f.videoId !== videoId));
-    },
-    [favorites, saveFavorites],
-  );
+  const removeFavorite = useCallback((videoId: string) => {
+    writeStoredList(
+      STORAGE_KEY,
+      readStoredList<FavoriteVideo>(STORAGE_KEY).filter(
+        (f) => f.videoId !== videoId,
+      ),
+    );
+  }, []);
 
   const isFavorite = useCallback(
     (videoId: string) => {
